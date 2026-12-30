@@ -4,7 +4,7 @@ const MAX_CENTS = 999999999999;
 const MAX_ROWS = 20000;
 const NATURE = 'SIMULAÇÃO FICTÍCIA';
 const UFS = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'];
-const headers = ['Nº','Data simulada','UF','Valor simulado (R$)','Litros estimados','Natureza'];
+const headers = ['Nº','Data simulada','Horário simulado','UF','Valor simulado (R$)','Litros estimados','Natureza'];
 function parseBR(value, label='Valor') {
   const s = String(value).trim().replace(/^R\$\s*/, '');
   if (!/^((\d+)|(\d{1,3}(\.\d{3})+))(,\d{1,2})?$/.test(s)) throw new Error(label+' inválido. Use o padrão brasileiro, por exemplo 4.567,89.');
@@ -29,6 +29,7 @@ function parseDate(s){
 }
 const DAY=86400000;
 const dateBR=iso=>iso.split('-').reverse().join('/');
+const timeBR=minutes=>String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0');
 function datesInRange(a,b){
   const start=parseDate(a),end=parseDate(b);
   if(end<start)throw new Error('A data final deve ser igual ou posterior à inicial.');
@@ -102,14 +103,14 @@ function simulate({total,price,min,max,start,end,groups,unique},rng=Math.random)
     try{amounts=makeAmounts(g.total,min,max,g.count,unique,rng);}catch(e){throw new Error((g.uf?g.uf+': ':'')+e.message);}
     if(rows.length+amounts.length>MAX_ROWS)throw new Error('O limite total é de 20.000 registros.');
     const schedule=shuffle(Array.from({length:amounts.length},(_,i)=>dates[Math.floor(i*dates.length/amounts.length)]),rng);
-    rows.push(...amounts.map((amount,i)=>({uf:g.uf,date:schedule[i],amount,liters:volume(amount,price)})));
+    rows.push(...amounts.map((amount,i)=>({uf:g.uf,date:schedule[i],minutes:Math.floor(rng()*1440),amount,liters:volume(amount,price)})));
   }
-  rows.sort((a,b)=>a.date.localeCompare(b.date)||a.uf.localeCompare(b.uf));
+  rows.sort((a,b)=>a.date.localeCompare(b.date)||a.minutes-b.minutes||a.uf.localeCompare(b.uf));
   rows=rows.map((r,i)=>({...r,num:i+1}));
   if(sum(rows,r=>r.amount)!==total||!Number.isSafeInteger(sum(rows,r=>r.liters)))throw new Error('Falha na conferência de precisão.');
   return {rows, allocations};
 }
-const rowText=r=>[r.num,dateBR(r.date),r.uf||'—',formatBR(r.amount),formatBR(r.liters,3),NATURE];
+const rowText=r=>[r.num,dateBR(r.date),timeBR(r.minutes),r.uf||'—',formatBR(r.amount),formatBR(r.liters,3),NATURE];
 function csvText(rows){return '\ufeff'+[headers,...rows.map(rowText)].map(r=>r.join(';')).join('\r\n');}
 // Exportação Office Open XML: células monetárias numéricas, não texto.
 const xml=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
@@ -123,16 +124,16 @@ function decimal(n,p){
   const s=String(n).padStart(p+1,'0');return s.slice(0,-p)+'.'+s.slice(-p);
 }
 function worksheet(rows){
-  const head='<row r="1">'+headers.map((h,i)=>textCell('ABCDEF'[i]+'1',h,1)).join('')+'</row>';
+  const head='<row r="1">'+headers.map((h,i)=>textCell('ABCDEFG'[i]+'1',h,1)).join('')+'</row>';
   const body=rows.map((r,i)=>{
     const k=i+2,date=Math.round(parseDate(r.date)/DAY)+25569;
-    return '<row r="'+k+'"'+(i>0&&i%50===0?' ht="26" customHeight="1"':'')+'>'+numCell('A'+k,r.num)+numCell('B'+k,date,2)+textCell('C'+k,r.uf||'—')+numCell('D'+k,decimal(r.amount,2),3)+numCell('E'+k,decimal(r.liters,3),4)+textCell('F'+k,NATURE)+'</row>';
+    return '<row r="'+k+'"'+(i>0&&i%50===0?' ht="26" customHeight="1"':'')+'>'+numCell('A'+k,r.num)+numCell('B'+k,date,2)+numCell('C'+k,r.minutes/1440,5)+textCell('D'+k,r.uf||'—')+numCell('E'+k,decimal(r.amount,2),3)+numCell('F'+k,decimal(r.liters,3),4)+textCell('G'+k,NATURE)+'</row>';
   }).join('');
   const end=rows.length+1,k=end+1;
-  const total='<row r="'+k+'">'+textCell('C'+k,'TOTAL SIMULADO',1)+'<c r="D'+k+'" s="3"><f>SUM(D2:D'+end+')</f><v>'+decimal(sum(rows,r=>r.amount),2)+'</v></c><c r="E'+k+'" s="4"><f>SUM(E2:E'+end+')</f><v>'+decimal(sum(rows,r=>r.liters),3)+'</v></c>'+textCell('F'+k,NATURE,1)+'</row>';
-  return XML+'<worksheet xmlns="'+spreadsheetNS+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="10" customWidth="1"/><col min="2" max="2" width="18" customWidth="1"/><col min="3" max="3" width="22" customWidth="1"/><col min="4" max="5" width="24" customWidth="1"/><col min="6" max="6" width="24" customWidth="1"/></cols><sheetData>'+head+body+total+'</sheetData><autoFilter ref="A1:F'+end+'"/></worksheet>';
+  const total='<row r="'+k+'">'+textCell('D'+k,'TOTAL SIMULADO',1)+'<c r="E'+k+'" s="3"><f>SUM(E2:E'+end+')</f><v>'+decimal(sum(rows,r=>r.amount),2)+'</v></c><c r="F'+k+'" s="4"><f>SUM(F2:F'+end+')</f><v>'+decimal(sum(rows,r=>r.liters),3)+'</v></c>'+textCell('G'+k,NATURE,1)+'</row>';
+  return XML+'<worksheet xmlns="'+spreadsheetNS+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="10" customWidth="1"/><col min="2" max="2" width="18" customWidth="1"/><col min="3" max="3" width="19" customWidth="1"/><col min="4" max="4" width="22" customWidth="1"/><col min="5" max="6" width="24" customWidth="1"/><col min="7" max="7" width="24" customWidth="1"/></cols><sheetData>'+head+body+total+'</sheetData><autoFilter ref="A1:G'+end+'"/></worksheet>';
 }
-const styles=XML+'<styleSheet xmlns="'+spreadsheetNS+'"><numFmts count="3"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="#,##0.00"/><numFmt numFmtId="166" formatCode="#,##0.000"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0B344F"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+const styles=XML+'<styleSheet xmlns="'+spreadsheetNS+'"><numFmts count="4"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="#,##0.00"/><numFmt numFmtId="166" formatCode="#,##0.000"/><numFmt numFmtId="167" formatCode="hh:mm"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF0B344F"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="167" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
 const crcTable=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0;});
 function crc32(bytes){let n=0xffffffff;for(const b of bytes)n=crcTable[(n^b)&255]^(n>>>8);return (n^0xffffffff)>>>0;}
 function zipStore(files){
@@ -191,7 +192,7 @@ function mount(){
     const rows=visible(),total=sum(rows,r=>r.amount),selected=$('filter').value;
     const expected=selected?result.allocations.find(g=>g.uf===selected).total:sum(result.allocations,g=>g.total);
     $('sum').textContent=brl(total);$('n').textContent=formatBR(rows.length,0);$('liters').textContent=formatBR(sum(rows,r=>r.liters),3);$('check').textContent=total===expected?'Total exato':'Divergência';
-    const frag=document.createDocumentFragment();for(const r of rows){const tr=document.createElement('tr');rowText(r).forEach((value,i)=>{const td=document.createElement('td');td.textContent=value;if(i===5)td.className='row-tag';tr.append(td);});frag.append(tr);}$('body').replaceChildren(frag);
+    const frag=document.createDocumentFragment();for(const r of rows){const tr=document.createElement('tr');rowText(r).forEach((value,i)=>{const td=document.createElement('td');td.textContent=value;if(i===6)td.className='row-tag';tr.append(td);});frag.append(tr);}$('body').replaceChildren(frag);
     resultMessage(rows.length+' registros de simulação disponíveis.');$('empty').hidden=true;$('output').hidden=false;
   }
   $('form').addEventListener('submit',e=>{e.preventDefault();clear();try{
@@ -207,7 +208,7 @@ function mount(){
     catch{resultMessage('O navegador não autorizou a cópia. Selecione os dados na tabela ou exporte o arquivo.',true);}
   }
   $('copyTable').addEventListener('click',()=>copy([headers,...visible().map(rowText)].map(r=>r.join('\t')).join('\n')));
-  const columns={date:[1,'Data simulada'],uf:[2,'UF simulada'],amount:[3,'Valor simulado (R$)'],liters:[4,'Litros estimados (simulação)']};
+  const columns={date:[1,'Data simulada'],time:[2,'Horário simulado'],uf:[3,'UF simulada'],amount:[4,'Valor simulado (R$)'],liters:[5,'Litros estimados (simulação)']};
   document.querySelectorAll('[data-col]').forEach(btn=>btn.addEventListener('click',()=>{const [i,title]=columns[btn.dataset.col];copy([...($('copyHeader').checked?[title]:[]),...visible().map(r=>rowText(r)[i])].join('\n'));}));
   function download(data,type,ext){
     const url=URL.createObjectURL(new Blob([data],{type})),a=document.createElement('a');a.href=url;a.download='simulacao_abastecimentos'+($('filter').value?'_'+$('filter').value:'')+'.'+ext;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);resultMessage('Arquivo de simulação preparado para download.');
@@ -215,5 +216,21 @@ function mount(){
   $('csv').addEventListener('click',()=>download(csvText(visible()),'text/csv;charset=utf-8','csv'));
   $('xlsx').addEventListener('click',()=>download(xlsxBytes(visible()),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','xlsx'));
 }
-if(typeof document!=='undefined')mount();
+function installApp(){
+  const btn=document.getElementById('install'),help=document.getElementById('install-help'),instructions=document.getElementById('install-instructions');
+  if(!btn||!help)return;
+  let prompt=null;
+  const standalone=()=>window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+  const showHelp=()=>{
+    const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+    instructions.textContent=location.protocol==='file:'?'A instalação está disponível no endereço web publicado, via HTTPS.':ios?'No Safari, toque em Compartilhar e selecione “Adicionar à Tela de Início”. Depois toque em Adicionar.':'Abra o menu do navegador e escolha “Instalar aplicativo” ou “Adicionar à tela inicial”, se disponível. No Android, recomendamos o Chrome.';
+    if(typeof help.showModal==='function')help.showModal();else window.alert(instructions.textContent);
+  };
+  if(standalone())btn.hidden=true;
+  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompt=e;btn.hidden=false;});
+  window.addEventListener('appinstalled',()=>{prompt=null;btn.hidden=true;});
+  btn.addEventListener('click',async()=>{if(!prompt){showHelp();return;}const current=prompt;prompt=null;try{await current.prompt();const result=await current.userChoice;if(result.outcome==='accepted')btn.hidden=true;}catch{showHelp();}});
+  if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
+}
+if(typeof document!=='undefined'){mount();installApp();}
 if(typeof module!=='undefined')module.exports={parseBR,formatBR,splitTotal,makeAmounts,simulate,csvText,xlsxBytes};
