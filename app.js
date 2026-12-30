@@ -126,7 +126,7 @@ function worksheet(rows){
   const head='<row r="1">'+headers.map((h,i)=>textCell('ABCDEF'[i]+'1',h,1)).join('')+'</row>';
   const body=rows.map((r,i)=>{
     const k=i+2,date=Math.round(parseDate(r.date)/DAY)+25569;
-    return '<row r="'+k+'">'+numCell('A'+k,r.num)+numCell('B'+k,date,2)+textCell('C'+k,r.uf||'—')+numCell('D'+k,decimal(r.amount,2),3)+numCell('E'+k,decimal(r.liters,3),4)+textCell('F'+k,NATURE)+'</row>';
+    return '<row r="'+k+'"'+(i>0&&i%50===0?' ht="26" customHeight="1"':'')+'>'+numCell('A'+k,r.num)+numCell('B'+k,date,2)+textCell('C'+k,r.uf||'—')+numCell('D'+k,decimal(r.amount,2),3)+numCell('E'+k,decimal(r.liters,3),4)+textCell('F'+k,NATURE)+'</row>';
   }).join('');
   const end=rows.length+1,k=end+1;
   const total='<row r="'+k+'">'+textCell('C'+k,'TOTAL SIMULADO',1)+'<c r="D'+k+'" s="3"><f>SUM(D2:D'+end+')</f><v>'+decimal(sum(rows,r=>r.amount),2)+'</v></c><c r="E'+k+'" s="4"><f>SUM(E2:E'+end+')</f><v>'+decimal(sum(rows,r=>r.liters),3)+'</v></c>'+textCell('F'+k,NATURE,1)+'</row>';
