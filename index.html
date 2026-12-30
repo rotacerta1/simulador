@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0B344F">
+<title>Simulador de Abastecimentos | Rota Certa</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header><div class="brand"><span class="brand-icon" aria-hidden="true">RC</span><div><strong>ROTA <span>CERTA</span></strong><small>Ferramentas de planejamento</small></div></div><span class="header-label">Simulador de abastecimentos</span></header>
+<main>
+<div class="intro"><div><h1>Simulador de abastecimentos</h1><p>Distribua valores para planejamento e testes, com total exato e formato brasileiro.</p></div><span class="tag">SOMENTE SIMULAÇÃO</span></div>
+<div class="layout">
+<section class="panel">
+<h2>Parâmetros</h2>
+<form id="form">
+<div class="fields">
+<div class="field"><label for="start">Data inicial</label><input id="start" type="date" required></div>
+<div class="field"><label for="end">Data final</label><input id="end" type="date" required></div>
+<div class="field wide"><label for="total">Valor total (R$)</label><input id="total" inputmode="decimal" placeholder="2.500.000,00" required></div>
+<div class="field"><label for="min">Valor mínimo (R$)</label><input id="min" inputmode="decimal" value="4.000,00" required></div>
+<div class="field"><label for="max">Valor máximo (R$)</label><input id="max" inputmode="decimal" value="5.000,00" required></div>
+<div class="field wide"><label for="price">Preço estimado por litro (R$)</label><input id="price" inputmode="decimal" placeholder="6,99" required></div>
+</div>
+<section class="subsection"><div class="section-top"><h3>Distribuição por estado</h3><button class="small ghost" type="button" id="add">+ Adicionar UF</button></div>
+<div class="group-head"><span>UF</span><span>Percentual</span><span>Qtd. (opcional)</span><span></span></div>
+<div id="groups"></div><p class="hint">Os percentuais devem somar 100%. Deixe a quantidade em branco para calcular automaticamente.</p></section>
+<label class="check"><input id="unique" type="checkbox" checked> Não repetir valores dentro de cada UF</label>
+<div class="actions"><button type="submit" class="primary">Gerar simulação</button><button type="button" class="ghost" id="clear">Limpar resultado</button></div>
+<p id="status" role="status" aria-live="polite"></p>
+</form></section>
+<section class="panel results">
+<div class="section-top"><div><h2>Resultado</h2><p class="hint">Dados fictícios, não representam operações realizadas.</p></div></div>
+<div id="empty" class="empty"><strong>Sem simulação gerada</strong><p>Preencha os parâmetros e clique em Gerar simulação.</p></div>
+<div id="output" hidden>
+<div class="stats"><div><small>Total exibido</small><strong id="sum"></strong></div><div><small>Registros simulados</small><strong id="n"></strong></div><div><small>Litros estimados</small><strong id="liters"></strong></div><div><small>Conferência</small><strong id="check" class="valid"></strong></div></div>
+<div id="distribution" class="distribution"></div>
+<div class="toolbar"><div class="field filter"><label for="filter">Exibir / exportar</label><select id="filter"><option value="">Todos os estados</option></select></div><div class="tools"><button class="ghost" id="copyTable">Copiar tabela</button><button class="ghost" id="csv">CSV</button><button class="primary" id="xlsx">Exportar Excel (.xlsx)</button></div></div>
+<label class="check copy-check"><input id="copyHeader" type="checkbox" checked> Incluir identificação no cabeçalho ao copiar uma coluna</label>
+<p class="hint">Copie uma coluna pelo botão no cabeçalho. Datas e números usam o padrão brasileiro. A exportação mantém a identificação de simulação.</p>
+<div class="table-wrap"><table><thead><tr><th>Nº</th><th>Data simulada <button class="copy" data-col="date" aria-label="Copiar coluna de datas">Copiar</button></th><th>UF <button class="copy" data-col="uf" aria-label="Copiar coluna de UF">Copiar</button></th><th>Valor simulado (R$) <button class="copy" data-col="amount" aria-label="Copiar coluna de valores">Copiar</button></th><th>Litros estimados <button class="copy" data-col="liters" aria-label="Copiar coluna de litros">Copiar</button></th><th>Natureza</th></tr></thead><tbody id="body"></tbody></table></div>
+<p id="result-status" class="hint" role="status" aria-live="polite"></p>
+</div>
+</section></div>
+<aside><strong>Uso exclusivo para planejamento e teste.</strong> Não gera documentos fiscais e não deve ser utilizado para representar abastecimentos efetivamente realizados. Os dados de cada linha são estimativas fictícias.</aside>
+<footer>Simulador de Abastecimentos · Rota Certa · v1.0</footer>
+</main><script src="app.js"></script></body></html>
